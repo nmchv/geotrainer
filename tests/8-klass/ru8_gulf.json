@@ -1,0 +1,75 @@
+{
+ "id": "ru8_gulf",
+ "title": "Заливы",
+ "grade": "8 класс",
+ "map": "russia",
+ "capitals": false,
+ "mode": "all",
+ "count": 10,
+ "items": [
+  {
+   "id": "gulf:finland",
+   "name": "Финский залив",
+   "capital": "",
+   "hint": "Балтийское море. Санкт-Петербург, устье Невы",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:kandalaksha",
+   "name": "Кандалакшский залив",
+   "capital": "",
+   "hint": "Белое море. Мурманская и Архангельская области",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:ob",
+   "name": "Обская губа",
+   "capital": "",
+   "hint": "Карское море. Устье Оби",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:yenisei",
+   "name": "Енисейский залив",
+   "capital": "",
+   "hint": "Карское море. Устье Енисея",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:anadyr",
+   "name": "Анадырский залив",
+   "capital": "",
+   "hint": "Берингово море. Чукотка",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:shelikhov",
+   "name": "Залив Шелихова",
+   "capital": "",
+   "hint": "Охотское море. Камчатка, Магадан",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:peter",
+   "name": "Залив Петра Великого",
+   "capital": "",
+   "hint": "Японское море. Владивосток",
+   "wiki": "",
+   "desc": ""
+  },
+  {
+   "id": "gulf:taganrog",
+   "name": "Таганрогский залив",
+   "capital": "",
+   "hint": "Азовское море. Устье Дона",
+   "wiki": "",
+   "desc": ""
+  }
+ ]
+}

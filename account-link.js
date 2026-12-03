@@ -8,8 +8,8 @@
 (function () {
   'use strict';
 
-  const ACCOUNT_URL = 'https://wdijrafblddfcqfbtfmr.supabase.co';
-  const ACCOUNT_KEY = 'sb_publishable_DdBUmki3byO8VR7Qy63q8g_HFk2qDtJ';
+  const ACCOUNT_URL = 'https://auaespbjskmbmaylnevr.supabase.co';
+  const ACCOUNT_KEY = 'sb_publishable_LW6x33mJYfznN5VMzO0Qlg_bMpazVVC';
   const CABINET_URL = 'https://www.login.nmchv.ru/';
 
   if (typeof h !== 'function' || typeof TT !== 'function' || typeof rpc !== 'function') return;
@@ -107,49 +107,14 @@
       try { const client = await getClient(); await syncAttempts(client, USER.name); } catch {}
     }
 
-    function renderForm(prefillEmail) {
-      const info = readLink();
-      const emailInp = h('input', { type: 'email', placeholder: 'you@example.com', autocomplete: 'email', value: prefillEmail || info?.email || '' });
-      const passInp = h('input', { type: 'password', placeholder: tr('Пароль от личного кабинета', 'nmchv account password'), autocomplete: 'current-password' });
-      const msg = statusLine('');
-      const btn = h('button', { className: 'btn sm' }, tr('Связать и синхронизировать', 'Link and sync'));
-      const help = h('p', { className: 'gta-hint' }, tr('Введите email и пароль от личного кабинета nmchv. Если почта совпадает, логин Геотренажёра будет связан, а все попытки сохранятся в личном кабинете.', 'Enter the email and password of your nmchv account. If the email matches, your GeoTrainer login will be linked and all attempts will be stored in your account.'));
-
-      const go = async () => {
-        const email = (emailInp.value || '').trim().toLowerCase();
-        const password = passInp.value || '';
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.className = 'badc'; msg.textContent = tr('Укажите корректный email.', 'Enter a valid email.'); return; }
-        if (!password) { msg.className = 'badc'; msg.textContent = tr('Введите пароль от личного кабинета.', 'Enter your account password.'); return; }
-        btn.disabled = true; msg.className = 'sub'; msg.textContent = tr('Входим и связываем…', 'Signing in and linking…');
-        try {
-          const client = await getClient();
-          const { data, error } = await client.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-          const sessionEmail = (data?.user?.email || email).toLowerCase();
-          await ensureLinkRecord(client, sessionEmail);
-          const n = await syncAttempts(client, USER.name);
-          msg.className = 'gta-ok'; msg.textContent = tr(`Готово: логин связан с ${sessionEmail}. Синхронизировано попыток: ${n}.`, `Done: linked to ${sessionEmail}. Synced attempts: ${n}.`);
-          setTimeout(() => renderLinked(sessionEmail, readLink()), 600);
-        } catch (e) {
-          const m = (e && e.message) || '';
-          if (/Invalid login credentials/i.test(m)) msg.textContent = tr('Неверный email или пароль личного кабинета.', 'Wrong nmchv account email or password.');
-          else if (/email_mismatch/i.test(m)) msg.textContent = tr('Email сессии не совпадает. Войдите тем же email, что и в личном кабинете.', 'Session email does not match. Sign in with the same email as your account.');
-          else if (/duplicate key|geotrainer_links_legacy_key_key/i.test(m)) msg.textContent = tr('Этот логин Геотренажёра уже привязан к другому аккаунту.', 'This GeoTrainer login is already linked to another account.');
-          else if (/column reference \"project_id\" is ambiguous/i.test(m)) msg.textContent = tr('На стороне личного кабинета нужно применить исправление миграции (триггер активности). После обновления БД повторите синхронизацию.', 'The account database needs a trigger fix migration. Apply it and try syncing again.');
-          else msg.textContent = tr('Не удалось связать: ', 'Could not link: ') + m;
-          msg.className = 'badc';
-        } finally { btn.disabled = false; }
-      };
-
-      btn.addEventListener('click', go);
-      passInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-
+    function renderForm(errorMessage = '') {
+      const msg = statusLine(errorMessage);
+      if (errorMessage) msg.className = 'badc';
+      const loginBtn = h('button', { className: 'btn sm', type: 'button', 'data-nmchv-sso': '' }, tr('Войти через аккаунт nmchv', 'Sign in with nmchv account'));
       paint(
-        h('p', { className: 'sub' }, tr('Свяжите логин Геотренажёра с email личного кабинета nmchv. Если email совпадает, статистика и все попытки будут храниться в личном кабинете.', 'Link your GeoTrainer login with your nmchv account email. If the email matches, your stats and all attempts will be stored in your personal account.')),
-        h('label', { className: 'gta-lbl' }, tr('Email личного кабинета', 'nmchv account email')), emailInp,
-        h('label', { className: 'gta-lbl' }, tr('Пароль личного кабинета', 'nmchv account password')), passInp,
-        h('div', { className: 'row' }, btn, h('a', { className: 'btn ghost sm', href: CABINET_URL, target: '_blank', rel: 'noopener noreferrer' }, tr('Открыть кабинет', 'Open account'))),
-        help, msg
+        h('p', { className: 'sub' }, tr('Войдите в единый аккаунт nmchv. После входа текущий логин Геотренажёра будет связан с ним, а попытки смогут синхронизироваться между устройствами.', 'Sign in to your nmchv account. Your current GeoTrainer login will then be linked, and attempts can sync across devices.')),
+        h('div', { className: 'row' }, loginBtn, h('a', { className: 'btn ghost sm', href: CABINET_URL, target: '_blank', rel: 'noopener noreferrer' }, tr('Открыть кабинет', 'Open account'))),
+        msg
       );
     }
 
@@ -161,12 +126,17 @@
         const session = data && data.session;
         const info = readLink();
         if (session && session.user && session.user.email) {
-          try { await ensureLinkRecord(client, session.user.email.toLowerCase()); } catch {}
+          try {
+            await ensureLinkRecord(client, session.user.email.toLowerCase());
+          } catch (e) {
+            const message = (e && e.message) || tr('Не удалось связать аккаунт.', 'Could not link the account.');
+            return renderForm(message);
+          }
           return renderLinked(session.user.email.toLowerCase(), readLink() || info);
         }
-        renderForm(info?.email);
+        renderForm();
       } catch {
-        renderForm((readLink() || {}).email);
+        renderForm();
       }
     }
 

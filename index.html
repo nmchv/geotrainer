@@ -500,6 +500,14 @@ html.modal, html.modal body { overflow: hidden; }
 #cap{max-height:62vh;overflow:auto}
 #cap .opts.q1{grid-template-columns:1fr}
 #cap .opts.q1 button{text-align:left;line-height:1.35}
+#cap .typed{display:flex;gap:8px;align-items:stretch}
+#cap .typed input{flex:1;min-width:0;font-size:16px}
+#cap .typed .btn{flex:none;white-space:nowrap}
+#cap .typed.ok input{border-color:#3bc48a;background:rgb(59 196 138 / .18);box-shadow:0 0 0 1px #3bc48a}
+#cap .typed.bad input{border-color:#ef5b64;background:rgb(239 91 100 / .16);box-shadow:0 0 0 1px #ef5b64}
+#cap p.tyhint{margin:-6px 0 10px;font-weight:400;font-size:.88em;color:var(--color-text-secondary)}
+#cap p.tmsg{margin:10px 0 0;font-weight:600;color:var(--ok-ink)}
+#cap p.tmsg:empty{display:none}
 
 </style></head><body>
 <header class="site-header" id="site-header"><div class="container">
@@ -1030,7 +1038,7 @@ function guess(id){if(stage!=='map'||lock||!queue[idx])return;const it=queue[idx
  if(tries>=3)giveUp()}
 function giveUp(){lock=true;tmStop();mark(queue[idx].id,'reveal');record({});toast(TT('Правильный ответ показан жёлтым'));const id=queue[idx].id;setTimeout(()=>{unmark(id,'reveal');next()},1800)}
 $('skip').onclick=()=>{if(lock||stage!=='map'||!queue[idx])return;giveUp()};
-function capStep(it,mapOk){const pool=[...new Set(T.items.map(i=>i.capital).filter(c=>c&&c!==it.capital))];
+function capStep(it,mapOk){if(T.typed)return capTyped(it,mapOk);const pool=[...new Set(T.items.map(i=>i.capital).filter(c=>c&&c!==it.capital))];
  const opts=shuffle([it.capital,...shuffle(pool).slice(0,3)]);const box=$('cap');box.innerHTML='';box.style.display='block';
  box.append(h('p',{},(T.cw?(T.cw===2?TT('Какой центр у объекта «'):TT('Какой административный центр у объекта «')):TT('Какая столица у объекта «'))+it.name+(LANG==='en'?'”?':'»?')));const g=h('div',{className:'opts'});box.append(g);let done=false;
  CAPT=()=>{if(done)return;done=true;[...g.children].find(b=>b.textContent===it.capital).classList.add('ok');lock=true;toast(TT('Время вышло'));later(()=>quizStep({it,mapOk,capOk:false,tries,to:'cap'}),1500)};
@@ -1039,6 +1047,47 @@ function capStep(it,mapOk){const pool=[...new Set(T.items.map(i=>i.capital).filt
   lock=true;later(()=>quizStep({it,mapOk,capOk:ok,tries}),ok?700:1500)}}},o)))}
 let RUN=0,QTO=null;
 function later(fn,ms){const r=RUN;setTimeout(()=>{if(r===RUN)fn()},ms)}
+// ---------- тесты повышенного уровня: ответ вводится текстом (поле typed:true у теста)
+/*TY-START*/
+// Сравнение без учёта регистра, ё/е, дефисов, пробелов и знаков препинания; текст в скобках не учитывается.
+const TY={
+ base:s=>String(s==null?'':s).toLowerCase().replace(/ё/g,'е').replace(/\([^)]*\)/g,' ').replace(/[‐-―\-_]+/g,' '),
+ text:s=>TY.base(s).replace(/[^\p{L}\p{N}\s]+/gu,' ').replace(/\s+/g,' ').trim(),
+ // другие названия языков, которые тоже принимаются
+ syn:{голландский:'нидерландский',фарси:'персидский',тагальский:'филиппинский',мандарин:'китайский',путунхуа:'китайский',пашто:'пушту',мальдивский:'дивехи',дзонгкха:'дзонгкэ',дзонкха:'дзонгкэ'},
+ // список (языки): порядок и разделители (запятая, «;», «/», «и») не важны
+ list(s){return [...new Set(TY.base(s).split(/[,;\/]|\s+и\s+/).map(x=>TY.text(x).split(' ').filter(w=>w&&w!=='язык'&&w!=='языки').join('')).map(x=>TY.syn[x]||x).filter(Boolean))].sort().join('|')},
+ // устройство: набор слов (по первым 5 буквам, чтобы не зависеть от окончаний), порядок не важен
+ words(s){return [...new Set(TY.text(s).split(' ').filter(w=>w&&w!=='государство').map(w=>w.slice(0,5)))].sort().join('|')},
+ key(m,s){return m==='list'?TY.list(s):m==='words'?TY.words(s):TY.text(s).replace(/ /g,'')},
+ ok(inp,cands,m){const u=TY.key(m,inp);return !!u&&cands.some(c=>TY.key(m,c)===u)}
+};
+/*TY-END*/
+// Поле ввода ответа. done(ok,timeout) вызывается сразу при ответе, next() — когда пора идти дальше.
+function typedBox(box,o){
+ const inp=h('input',{type:'text',className:'tin',placeholder:TT('Введите ответ'),'aria-label':TT('Ваш ответ')});
+ inp.setAttribute('autocomplete','off');inp.setAttribute('autocorrect','off');inp.setAttribute('autocapitalize','off');inp.spellcheck=false;
+ const btn=h('button',{className:'btn',type:'button'},TT('Ответить')),row=h('div',{className:'typed'},inp,btn),msg=h('p',{className:'tmsg'});
+ let answered=false,moved=false;
+ const move=()=>{if(moved)return;moved=true;o.next()};
+ const finish=(ok,to)=>{if(answered)return;answered=true;tmStop();inp.disabled=true;row.classList.add(ok?'ok':'bad');
+  if(!ok)msg.textContent=TT('Правильный ответ: ')+o.answer;
+  o.done(ok,to);
+  if(!ok){btn.disabled=false;btn.textContent=TT('Дальше');btn.onclick=move;btn.focus()}else btn.disabled=true;
+  later(move,ok?800:3800)};
+ const go=()=>{if(answered)return;if(!inp.value.trim()){inp.focus();return}finish(o.check(inp.value),false)};
+ btn.onclick=go;inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+ box.append(row,msg);
+ return{timeout:()=>{if(answered)return;toast(TT('Время вышло'));finish(false,true)},focus:()=>inp.focus()};
+}
+function capTyped(it,mapOk){
+ const box=$('cap');box.innerHTML='';box.style.display='block';
+ box.append(h('p',{},(T.cw?(T.cw===2?TT('Какой центр у объекта «'):TT('Какой административный центр у объекта «')):TT('Какая столица у объекта «'))+it.name+(LANG==='en'?'”?':'»?')));
+ let r={ok:false,to:false};
+ const c=typedBox(box,{answer:it.capital,check:v=>TY.ok(v,[it.capital,...(it.capAlt||[])]),
+  done:(ok,to)=>{r={ok,to};lock=true},
+  next:()=>quizStep(Object.assign({it,mapOk,capOk:r.ok,tries},r.to?{to:'cap'}:{}))});
+ CAPT=()=>c.timeout();c.focus()}
 function quizStep(base){
  const it=base.it,all=(T.ext&&Array.isArray(it.quiz))?it.quiz:[];
  if(!all.length){res.push(base);next();return}
@@ -1048,9 +1097,15 @@ function quizStep(base){
  const ask=()=>{
   if(qi>=qs.length){QTO=null;tmStop();res.push(base);next();return}
   stage='quiz';lock=false;const q=qs[qi];let done=false;
-  if(sm)sm.textContent='Хозяйство и природа: вопрос '+(qi+1)+' из '+qs.length;
+  if(sm)sm.textContent=(T.quizLabel||'Хозяйство и природа')+': вопрос '+(qi+1)+' из '+qs.length;
   box.innerHTML='';box.style.display='block';
   box.append(h('p',{},q.q));
+  if(T.typed){
+   const tip=q.m==='list'?'Если ответов несколько — перечислите через запятую.':q.m==='words'?'Укажите вид государственного устройства и форму правления.':'';
+   if(tip)box.append(h('p',{className:'tyhint'},TT(tip)));
+   const c=typedBox(box,{answer:q.a,check:v=>TY.ok(v,[q.a,...(q.alt||[])],q.m),
+    done:ok=>{lock=true;if(ok)base.qok++},next:()=>{qi++;ask()}});
+   QTO=()=>c.timeout();tmStart(RETRY?0:timerOf(T));c.focus();return}
   const g=h('div',{className:'opts q1'});box.append(g);
   const good=()=>[...g.children].find(b=>b.textContent===q.a);
   const nextQ=ms=>later(()=>{qi++;ask()},ms);
@@ -1068,7 +1123,7 @@ function finish(skip){RUN++;tmStop();const r=$('result');show('result');r.innerH
  [[5,t5,N],[4,t4,t5-1],[3,t3,t4-1],[2,0,t3-1]].forEach(([g,a,b])=>sc.append(h('tr',{className:g===gr?'me':''},h('td',{},a>b?'—':a===b?''+a:a+'–'+b),h('td',{},''+g))));
  r.append(h('h1',{},TT('Результат')),h('p',{className:'sub'},T.title),h('div',{className:'gr'},h('div',{className:'mark m'+gr,title:TT('Оценка')},''+gr),h('div',{},h('div',{className:'score',style:'margin:0'},good+TT(' из ')+N),h('div',{className:'sub'},res.length<N?TT('Тест завершён досрочно: неотвеченные вопросы считаются ошибками'):TT('Оценка по шкале ниже')))),sc,
   h('p',{className:'sub'},TT('Найдено на карте с первой попытки: ')+mp+(cn?(T.cw?TT(' · центры угаданы: '):TT(' · столицы угаданы: '))+cp+TT(' из ')+cn:'')+(res.some(x=>x.to)?' · '+TT('Время вышло')+': '+res.filter(x=>x.to).length:'')+(res.some(x=>x.qn)?' · Вопросы о стране: '+res.reduce((a,x)=>a+(x.qok||0),0)+' из '+res.reduce((a,x)=>a+(x.qn||0),0):'')));
- if(res.length){const t=h('table',{},h('tr',{},h('th',{},TT('Объект')),h('th',{},TT('Карта')),cn?h('th',{},T.cw?TT('Центр'):TT('Столица')):'',res.some(x=>x.qn)?h('th',{},'Хозяйство'):''));
+ if(res.length){const t=h('table',{},h('tr',{},h('th',{},TT('Объект')),h('th',{},TT('Карта')),cn?h('th',{},T.cw?TT('Центр'):TT('Столица')):'',res.some(x=>x.qn)?h('th',{},T.quizLabel||'Хозяйство'):''));
   [...res].sort((a,b)=>full(a)-full(b)).forEach(x=>t.append(h('tr',{},h('td',{},x.it.name+(x.it.capital&&cn?' — '+x.it.capital:'')),
    h('td',{className:x.mapOk?'okc':'badc'},x.mapOk?TT('верно'):(x.to==='map'?TT('Время вышло'):x.tries>=3?TT('не найден'):TT('не с первой'))),cn?h('td',{className:x.capOk?'okc':'badc'},x.capOk===null?'':x.capOk?TT('верно'):(x.to==='cap'?TT('Время вышло'):TT('ошибка'))):'',res.some(x=>x.qn)?h('td',{className:x.qn&&x.qok*2>=x.qn?'okc':'badc'},x.qn?x.qok+' / '+x.qn:'—'):'')));r.append(t)}
  const qsum=res.reduce((a,x)=>a+(x.qn||0),0),att={test:T,N,good,gr,mp,cp,cn,qn:qsum||undefined,qok:qsum?res.reduce((a,x)=>a+(x.qok||0),0):undefined,early:res.length<N,retry:RETRY,errs:bad.map(x=>x.it._n||x.it.name)};

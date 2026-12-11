@@ -53,10 +53,13 @@
   "10-klass/world10q.json",
   "5-kurs/europe5k.json",
   "5-kurs/europe5k_hard.json",
+  "5-kurs/europe5k_name.json",
   "5-kurs/america5k.json",
   "5-kurs/america5k_hard.json",
+  "5-kurs/america5k_name.json",
   "5-kurs/asia5k.json",
   "5-kurs/asia5k_hard.json",
+  "5-kurs/asia5k_name.json",
   "5-kurs/rivers5k.json",
   "5-kurs/rivers5k_study.json"
  ]

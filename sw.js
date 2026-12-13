@@ -1,6 +1,6 @@
 /* GeoTrainer service worker: офлайн-кэш + push-уведомления */
 
-const CACHE = 'geotrainer-shell-v8';
+const CACHE = 'geotrainer-shell-v9';
 const CLASS_CACHE_PREFIX = 'geotrainer-class-v7-';
 const PRECACHE = [
   '/',

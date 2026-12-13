@@ -1081,7 +1081,13 @@ const TY={
  // устройство: набор слов (по первым 5 буквам, чтобы не зависеть от окончаний), порядок не важен
  words(s){return [...new Set(TY.text(s).split(' ').filter(w=>w&&w!=='государство').map(w=>w.slice(0,5)))].sort().join('|')},
  key(m,s){return m==='list'?TY.list(s):m==='words'?TY.words(s):TY.text(s).replace(/ /g,'')},
- ok(inp,cands,m){const u=TY.key(m,inp);return !!u&&cands.some(c=>TY.key(m,c)===u)}
+ // устройство, аббревиатуры: У/Ф + (А абсолютная, К конституционная, Т теократическая) + Р/М. Допустимы УР ФР УАМ УКМ ФАМ УАТМ ФКМ и т.п.
+ abbr(s){const m=/^([уф])([акт]{0,3})([рм])$/.exec(TY.text(s).replace(/ /g,''));if(!m||new Set(m[2]).size!==m[2].length||(m[1]&&m[3]==='р'&&m[2]))return null;
+  return [m[1]==='у'?'унита':'федер',m[3]==='р'?'респу':'монар',...[...m[2]].map(x=>({а:'абсол',к:'конст',т:'теокр'})[x])].sort().join('|')},
+ // «ядро» эталонного ответа: только слова, которые можно записать аббревиатурой (парламентская, президентская и т.п. отбрасываются)
+ core(s){return TY.words(s).split('|').filter(k=>['унита','федер','респу','монар','абсол','конст','теокр'].includes(k)).sort().join('|')},
+ ok(inp,cands,m){const a=m==='words'?TY.abbr(inp):null;if(a)return cands.some(c=>TY.core(c)===a);
+  const u=TY.key(m,inp);return !!u&&cands.some(c=>TY.key(m,c)===u)}
 };
 /*TY-END*/
 // Поле ввода ответа. done(ok,timeout) вызывается сразу при ответе, next() — когда пора идти дальше.
@@ -1122,7 +1128,7 @@ function quizStep(base){
   box.innerHTML='';box.style.display='block';
   box.append(h('p',{},q.q));
   if(T.typed){
-   const tip=q.m==='list'?'Если ответов несколько — перечислите через запятую.':q.m==='words'?'Укажите вид государственного устройства и форму правления.':'';
+   const tip=q.m==='list'?'Если ответов несколько — перечислите через запятую.':q.m==='words'?'Укажите вид государственного устройства и форму правления. Можно сокращённо: УР, ФР, УКМ, УАМ, ФКМ, ФАМ, УАТМ.':'';
    if(tip)box.append(h('p',{className:'tyhint'},TT(tip)));
    const c=typedBox(box,{answer:q.a,check:v=>TY.ok(v,[q.a,...(q.alt||[])],q.m),
     done:ok=>{lock=true;if(ok)base.qok++},next:()=>{qi++;ask()}});
